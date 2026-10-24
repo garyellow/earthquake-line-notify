@@ -53,22 +53,22 @@ def google_maps_url(latitude: float, longitude: float) -> str:
 def format_arrival_time(timestamp: int) -> str:
     taiwan_timezone = timezone(timedelta(hours=8))
     arrival = datetime.fromtimestamp(timestamp, tz=taiwan_timezone)
-    return arrival.strftime("%Y-%m-%d %H:%M:%S")
+    return arrival.strftime("%Y/%m/%d %H:%M:%S")
 
 
 def build_message(args: argparse.Namespace) -> str:
     return "\n".join(
         [
             "🚨 地震速報",
-            f"🔺 所在地震度：{args.local_intensity}",
+            f"🔺 震度：{args.local_intensity}",
             f"⏱️ 剩餘 {args.remaining_time} 秒抵達",
             "",
-            f"📍 震央位置：{google_maps_url(args.epicenter_lat, args.epicenter_lon)}",
             f"震央座標：{args.epicenter_lat:g}, {args.epicenter_lon:g}",
             f"深度：{format_number(args.depth)} 公里",
             f"規模：{format_number(args.magnitude)}",
             f"最大震度：{args.max_intensity}",
-            f"預計抵達：{format_arrival_time(args.arrival_time)}（台灣時間）",
+            f"預計抵達：{format_arrival_time(args.arrival_time)}（UTC+8）",
+            f"震央位置：{google_maps_url(args.epicenter_lat, args.epicenter_lon)}",
         ]
     )
 
