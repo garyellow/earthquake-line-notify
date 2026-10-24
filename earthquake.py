@@ -1,9 +1,8 @@
 import argparse
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
-from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from linebot.v3.messaging import (
@@ -52,7 +51,8 @@ def google_maps_url(latitude: float, longitude: float) -> str:
 
 
 def format_arrival_time(timestamp: int) -> str:
-    arrival = datetime.fromtimestamp(timestamp, tz=ZoneInfo("Asia/Taipei"))
+    taiwan_timezone = timezone(timedelta(hours=8))
+    arrival = datetime.fromtimestamp(timestamp, tz=taiwan_timezone)
     return arrival.strftime("%Y-%m-%d %H:%M:%S")
 
 
