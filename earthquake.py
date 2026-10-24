@@ -15,6 +15,25 @@ from linebot.v3.messaging import (
     TextMessage,
 )
 
+INTENSITY_VALUES = ("0", "1", "2", "3", "4", "5-", "5+", "6-", "6+", "7")
+INTENSITY_LABELS = {
+    "5-": "5弱",
+    "5+": "5強",
+    "6-": "6弱",
+    "6+": "6強",
+}
+
+
+def parse_intensity(value: str) -> str:
+    if value not in INTENSITY_VALUES:
+        allowed = "、".join(INTENSITY_VALUES)
+        raise argparse.ArgumentTypeError(f"震度必須是：{allowed}")
+    return value
+
+
+def format_intensity(value: str) -> str:
+    return INTENSITY_LABELS.get(value, f"{value}級")
+
 
 def parse_arguments(arguments: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Send an earthquake alert through LINE.")
@@ -22,8 +41,8 @@ def parse_arguments(arguments: list[str]) -> argparse.Namespace:
     parser.add_argument("--epicenter-lon", type=float, required=True)
     parser.add_argument("--depth", type=float, required=True)
     parser.add_argument("--magnitude", type=float, required=True)
-    parser.add_argument("--max-intensity", required=True)
-    parser.add_argument("--local-intensity", required=True)
+    parser.add_argument("--max-intensity", type=parse_intensity, required=True)
+    parser.add_argument("--local-intensity", type=parse_intensity, required=True)
     parser.add_argument("--arrival-time", type=int, required=True)
     parser.add_argument("--remaining-time", type=int, required=True)
     args = parser.parse_args(arguments)
@@ -60,14 +79,14 @@ def build_message(args: argparse.Namespace) -> str:
     return "\n".join(
         [
             "🚨 地震速報",
-            f"🔺 震度：{args.local_intensity}",
+            f"🔺 震度 {format_intensity(args.local_intensity)}",
             f"⏱️ 剩餘 {args.remaining_time} 秒抵達",
             "",
             f"震央座標：{args.epicenter_lat:g}, {args.epicenter_lon:g}",
-            f"深度：{format_number(args.depth)} 公里",
-            f"規模：{format_number(args.magnitude)}",
-            f"最大震度：{args.max_intensity}",
-            f"預計抵達：{format_arrival_time(args.arrival_time)}（UTC+8）",
+            f"深度　　：{format_number(args.depth)} 公里",
+            f"規模　　：{format_number(args.magnitude)}",
+            f"最大震度：{format_intensity(args.max_intensity)}",
+            f"抵達時間：{format_arrival_time(args.arrival_time)}",
             f"震央位置：{google_maps_url(args.epicenter_lat, args.epicenter_lon)}",
         ]
     )

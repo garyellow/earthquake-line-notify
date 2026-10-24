@@ -14,10 +14,6 @@
     --local-intensity=5+ --arrival-time=1717142400 --remaining-time=20
   ```
 
-參數會以 LINE 訊息依重要性排列：所在地震度與剩餘秒數置頂，接著提供
-Google 地圖震央連結、座標、深度、規模、最大震度與台灣時間的預計抵達時間。
-震央連結使用 Google Maps URLs 的 `api=1` 格式，不需要 API 金鑰。
-
 需要設定的環境變數：
 
 - `LINE_CHANNEL_ACCESS_TOKEN`
