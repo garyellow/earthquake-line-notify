@@ -1,5 +1,9 @@
+import argparse
 import os
 import sys
+from datetime import datetime
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from linebot.v3.messaging import (
@@ -12,18 +16,71 @@ from linebot.v3.messaging import (
     TextMessage,
 )
 
-load_dotenv()
 
-configuration = Configuration(access_token=os.environ["LINE_CHANNEL_ACCESS_TOKEN"])
+def parse_arguments(arguments: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Send an earthquake alert through LINE.")
+    parser.add_argument("--epicenter-lat", type=float, required=True)
+    parser.add_argument("--epicenter-lon", type=float, required=True)
+    parser.add_argument("--depth", type=float, required=True)
+    parser.add_argument("--magnitude", type=float, required=True)
+    parser.add_argument("--max-intensity", required=True)
+    parser.add_argument("--local-intensity", required=True)
+    parser.add_argument("--arrival-time", type=int, required=True)
+    parser.add_argument("--remaining-time", type=int, required=True)
+    args = parser.parse_args(arguments)
 
-with ApiClient(configuration) as api_client:
-    api_instance = MessagingApi(api_client)
+    if not -90 <= args.epicenter_lat <= 90:
+        parser.error("--epicenter-lat must be between -90 and 90")
+    if not -180 <= args.epicenter_lon <= 180:
+        parser.error("--epicenter-lon must be between -180 and 180")
+    if args.depth < 0:
+        parser.error("--depth cannot be negative")
+    if args.magnitude < 0:
+        parser.error("--magnitude cannot be negative")
+    if args.remaining_time < 0:
+        parser.error("--remaining-time cannot be negative")
+    return args
 
-    push_message_request = PushMessageRequest(
+
+def format_number(value: float) -> str:
+    return f"{value:g}"
+
+
+def google_maps_url(latitude: float, longitude: float) -> str:
+    query = urlencode({"api": "1", "query": f"{latitude:g},{longitude:g}"})
+    return f"https://www.google.com/maps/search/?{query}"
+
+
+def format_arrival_time(timestamp: int) -> str:
+    arrival = datetime.fromtimestamp(timestamp, tz=ZoneInfo("Asia/Taipei"))
+    return arrival.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def build_message(args: argparse.Namespace) -> str:
+    return "\n".join(
+        [
+            "🚨 地震速報",
+            f"🔺 所在地震度：{args.local_intensity}",
+            f"⏱️ 剩餘 {args.remaining_time} 秒抵達",
+            "",
+            f"📍 震央位置：{google_maps_url(args.epicenter_lat, args.epicenter_lon)}",
+            f"震央座標：{args.epicenter_lat:g}, {args.epicenter_lon:g}",
+            f"深度：{format_number(args.depth)} 公里",
+            f"規模：{format_number(args.magnitude)}",
+            f"最大震度：{args.max_intensity}",
+            f"預計抵達：{format_arrival_time(args.arrival_time)}（台灣時間）",
+        ]
+    )
+
+
+def send_message(message: str) -> None:
+    load_dotenv()
+    configuration = Configuration(access_token=os.environ["LINE_CHANNEL_ACCESS_TOKEN"])
+    request = PushMessageRequest(
         to=os.environ["USER_ID"],
         messages=[
             TextMessage(
-                text=f"{sys. argv[1]}級地震將於{sys.argv[2]}秒後抵達!",
+                text=message,
                 sender=Sender(
                     name="地震播報員",
                     iconUrl="https://spy-family.net/tvseries/assets/img/special/episode9/04.png",
@@ -37,6 +94,17 @@ with ApiClient(configuration) as api_client:
     )
 
     try:
-        api_instance.push_message(push_message_request)
-    except ApiException as e:
-        print(f"Exception when calling MessagingApi->push_message: {e}")
+        with ApiClient(configuration) as api_client:
+            MessagingApi(api_client).push_message(request)
+    except ApiException as error:
+        print(f"Exception when calling MessagingApi->push_message: {error}", file=sys.stderr)
+        raise
+
+
+def main() -> None:
+    args = parse_arguments(sys.argv[1:])
+    send_message(build_message(args))
+
+
+if __name__ == "__main__":
+    main()
